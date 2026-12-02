@@ -194,9 +194,15 @@ function callW(fn, ...args) { const f=WRITES.includes(fn) && typeof args[0]==='s
 const netErr = e => /^NETWORK$|Il server ha risposto 5|timed? ?out|Timeout/i.test((e && e.message) || String(e));
 const errTxt = e => netErr(e) ? 'connessione persa o server lento' : ((e && e.message) || String(e));
 // dopo un errore di rete il trade può essere già nel foglio (il server finisce anche se la risposta si perde): lo cerca prima di dire che non è salvato
+const sameTrade = (d, r) => { if (!r || r.Asset!==d.Asset || r.Data!==fmtIt(d.Data) || mins(r.Ora)!==mins(d.Ora)) return false;
+  return ['RR','PnL $','SL','SL Points','Max Real RR'].every(k=>!(k in d) || (d[k]==='' ? empty(r[k]) : Math.abs(num(r[k])-num(d[k]))<0.006)); };
+// Trade nuovo in attesa di conferma dallo script (2/12/2026: l'utente ricaricava la pagina durante «Salva…» e il trade si perdeva).
+// Resta sul dispositivo finché lo script non conferma; alla riapertura pendCheck lo cerca nel foglio e, se non c'è, riapre la scheda.
+const PEND_K='pend';
+const pendGet = () => { try { const p=JSON.parse(store.get(PEND_K,'')||'null'); return p && p.d && Date.now()-p.at<7*864e5 ? p : null; } catch(e) { return null; } };
+const pendSet = p => store.set(PEND_K, p ? JSON.stringify(p) : '');
 async function verifySaved(file, d, edit) {
-  const same = r => { if (!r || r.Asset!==d.Asset || r.Data!==fmtIt(d.Data) || mins(r.Ora)!==mins(d.Ora)) return false;
-    return ['RR','PnL $','SL','SL Points','Max Real RR'].every(k=>!(k in d) || (d[k]==='' ? empty(r[k]) : Math.abs(num(r[k])-num(d[k]))<0.006)); };
+  const same = r => sameTrade(d, r);
   for (const wait of [1500, 5000, 12000]) {
     await new Promise(r=>setTimeout(r, wait));
     try { const D=await call('getTrades', file), rows=D.rows.map(a=>unpack(D.h,a));
@@ -754,4 +760,4 @@ function filtClick(b) {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['core.js'] = '2026-12-02.1';
+EB_V['core.js'] = '2026-12-02.2';

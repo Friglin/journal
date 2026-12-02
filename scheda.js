@@ -276,6 +276,8 @@ async function save() {
   if (idx>=0) S.rows[idx]=prov; else S.rows.push(prov); touchRows();
   S.flash=prov; S.flashT=performance.now(); closeSheet(); S.edit=null; S.f={}; renderCurrent(true); setSync(true);
   if (c.out==='Win' && !edit) setTimeout(confetti, 260);
+  if (!edit) pendSet({ file, d, f:Object.assign({}, form, { _newsAuto:false }), at:Date.now() });
+  const slowT=setTimeout(()=>toast('Il foglio non ha ancora risposto: aspetto ancora, non chiudere né ricaricare l\'app'), 20000);
   try {
     let res;
     try { res = edit ? await callW('updateTrade', file, edit.row, d, edit.check) : await callW('addTrade', file, d); }
@@ -297,6 +299,7 @@ async function save() {
     if (S.file===file) { const i2=S.rows.indexOf(prov), obj=D?unpack(D.h,res.row):Object.assign({}, prov, { _row:res.row[0], _pending:false });
       if (i2>=0) { S.rows[i2]=obj; touchRows(); } else if (D) { applyData(D); touchRows(); }   // nel frattempo è arrivata una rilettura del foglio
       if (S.flash===prov) S.flash=obj; if (!S.sheet) renderCurrent(true); }
+    if (!edit) pendSet(null);
     toast(edit ? 'Modifiche salvate' : 'Trade salvato in '+file);
     if (d['PnL $']!==undefined && d['PnL $']!=='' && !res.h) setTimeout(()=>toast('Il PnL non è stato salvato: aggiorna Code.gs alla versione nuova', true), 2900);
   } catch(e) {
@@ -304,8 +307,18 @@ async function save() {
     renderCurrent(true);
     if (S.file===file && !S.sheet) { S.sheet='form'; S.f=form; S.edit=edit; $('sh-title').textContent = edit?'Modifica trade':'Nuovo trade'; renderForm(); openSheet(); }
     toast('Non salvato: '+errTxt(e)+'. Riprova.', true);
-  } finally { setSync(false); }
+  } finally { clearTimeout(slowT); setSync(false); }
 }
+// alla riapertura: un trade nuovo rimasto senza conferma è nel foglio? se sì si dimentica, se no si riapre la scheda già compilata
+function pendCheck(n) { const p=pendGet(); if (!p) return;
+  const D=S.data[p.file]; if (!D || !fetchedAt[p.file] || (inflight[p.file])) { if ((n||0)<40) setTimeout(()=>pendCheck((n||0)+1), 1500); return; }
+  const ora=String(p.d.Ora||''), giorno=fmtIt(p.d.Data);
+  if (D.rows.some(a=>sameTrade(p.d, unpack(D.h,a)))) { pendSet(null); toast('Il trade '+p.file+' del '+giorno+' alle '+ora+' è arrivato nel foglio'); return; }
+  if (S.sheet) { setTimeout(()=>pendCheck(n), 3000); return; }
+  if (S.file!==p.file) switchFile(p.file);
+  if (S.tab!=='list') navTo('list');
+  setTimeout(()=>{ openForm(null, p.f); S.f._newsAuto=false; renderForm();
+    toast('Il trade del '+giorno+' alle '+ora+' non è arrivato nel foglio: controlla e premi Salva', true); }, 400); }
 
 // ───────────────────────── scheda: apertura e chiusura ─────────────────────────
 function openSheet(panel) { $('sheet').classList.toggle('panel', !!panel);   // «panel»: su PC la scheda è un pannello a destra (non «side», che è la barra laterale)
@@ -446,8 +459,8 @@ applyTheme(); if (store.get('sbc','')==='1') document.documentElement.classList.
 renderChrome();
 window.addEventListener('load', moveInd);
 setTimeout(checkUpdate, 4000); setTimeout(pullSettings, 1500);
-if (!viaScript() && !(store.get('api','') && store.get('key',''))) showSetup(); else { load(); loadNews().then(newsBadge).catch(()=>{}); }
+if (!viaScript() && !(store.get('api','') && store.get('key',''))) showSetup(); else { load(); loadNews().then(newsBadge).catch(()=>{}); setTimeout(pendCheck, 1500); }
 }
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['scheda.js'] = '2026-12-02.1';
+EB_V['scheda.js'] = '2026-12-02.2';
