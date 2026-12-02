@@ -184,7 +184,13 @@ const splitL = v => String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
 const viaScript = () => !!(window.google && google.script && google.script.run);
 // scritture sul foglio una alla volta: il server le esegue comunque in fila (lock), così l'attesa di una non consuma il tempo della successiva
 const WRITES=['addTrade','updateTrade','deleteTrade']; let wChain=Promise.resolve();
-function callW(fn, ...args) { const p=wChain.then(()=>call(fn, ...args)); wChain=p.catch(()=>{}); return p; }
+// Scritture una alla volta. WGEN/WBUSY per file: una lettura del foglio partita prima di una scrittura (o durante) porta i dati di
+// prima e non deve sostituire quelli in memoria, altrimenti il trade appena salvato sparisce dall'app (2/12/2026: due trade del
+// Journal salvati e spariti). Vedi fetchFile.
+const WGEN={}, WBUSY={};
+function callW(fn, ...args) { const f=WRITES.includes(fn) && typeof args[0]==='string' ? args[0] : null;
+  if (f) { WBUSY[f]=(WBUSY[f]||0)+1; WGEN[f]=(WGEN[f]||0)+1; }
+  const p=wChain.then(()=>call(fn, ...args)).finally(()=>{ if (f) { WBUSY[f]--; WGEN[f]++; } }); wChain=p.catch(()=>{}); return p; }
 const netErr = e => /^NETWORK$|Il server ha risposto 5|timed? ?out|Timeout/i.test((e && e.message) || String(e));
 const errTxt = e => netErr(e) ? 'connessione persa o server lento' : ((e && e.message) || String(e));
 // dopo un errore di rete il trade può essere già nel foglio (il server finisce anche se la risposta si perde): lo cerca prima di dire che non è salvato
@@ -578,9 +584,10 @@ const FRESH_MS = 90000, inflight = {}, fetchedAt = {};
 function fetchFile(f) {
   if (inflight[f]) return inflight[f];
   setSync(true);
-  const once = () => call('getTrades', f);
+  const once = () => call('getTrades', f), g=WGEN[f]||0;
   inflight[f] = once().catch(e => { if (e.message==='Chiave non valida') throw e; return new Promise(r=>setTimeout(r,1500)).then(once); })
-    .then(d=>{ S.data[f]=d; cacheSet(f,d); fetchedAt[f]=Date.now(); return d; })
+    .then(d=>{ if ((WGEN[f]||0)!==g || WBUSY[f]) { fetchedAt[f]=0; return S.data[f] || d; }   // letta prima di una scrittura: vecchia, si rilegge dopo
+      S.data[f]=d; cacheSet(f,d); fetchedAt[f]=Date.now(); return d; })
     .finally(()=>{ delete inflight[f]; setSync(false); });
   return inflight[f];
 }
@@ -747,4 +754,4 @@ function filtClick(b) {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['core.js'] = '2026-11-22.2';
+EB_V['core.js'] = '2026-12-02.1';
