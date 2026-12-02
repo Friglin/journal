@@ -222,9 +222,9 @@ function call(fn, ...args) {
   // corpo in text/plain: è una richiesta «semplice», niente controllo preventivo CORS
   const ctl = 'AbortController' in window ? new AbortController() : null, to = ctl && setTimeout(()=>ctl.abort(), fn==='chat'||fn==='coach'||fn==='news'||fn==='newsSunto'||fn==='trumpNews'||WRITES.includes(fn) ? 90000 : 30000);
   return fetch(url, { method:'POST', body: JSON.stringify({ key, fn, args }), signal: ctl ? ctl.signal : undefined })
-    .catch(() => { throw new Error('NETWORK'); })
-    .finally(() => clearTimeout(to))
-    .then(r => { if (!r.ok) throw new Error('Il server ha risposto '+r.status); return r.json(); })
+    .then(r => { if (!r.ok) throw new Error('Il server ha risposto '+r.status); return r.json(); }, () => { throw new Error('NETWORK'); })
+    .catch(e => { throw /abort/i.test(e && (e.name+' '+e.message)) ? new Error('NETWORK') : e; })
+    .finally(() => clearTimeout(to))   // il limite di tempo vale fino alla risposta intera, non solo all'inizio
     .then(d => { if (d.ok) return aiOk(fn, d.result); if (d.error==='CHIAVE_ERRATA') { showSetup('La chiave non è valida: controllala e riprova.'); throw new Error('Chiave non valida'); } throw new Error(d.error); });
 }
 
@@ -760,4 +760,4 @@ function filtClick(b) {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['core.js'] = '2026-12-02.2';
+EB_V['core.js'] = '2026-12-02.3';
