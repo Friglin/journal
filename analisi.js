@@ -302,4 +302,4 @@ async function delTrade() {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['analisi.js'] = '2026-12-02.3';
+EB_V['analisi.js'] = '2026-12-05.1';

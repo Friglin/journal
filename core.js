@@ -649,9 +649,12 @@ const curModel = () => tgtP() ? planModel() : model(tgt());
 // arrivare al target (Holding time del livello); chi perde non ha un orario: dall'ultimo livello toccato allo stop a R_MIN minuti
 // per R (nei dati 1R si fa in 3 minuti di mediana, 2R in 10). g = gestione ({k:'T',t,be?} o {k:'P',t1,s,t2}).
 const R_MIN = 5;
+// Holding time scritto nel foglio = minuto del tocco − ingresso − 1 (regola dei dati; 0 o 1 restano così): il livello è stato toccato
+// al minuto ingresso + holding + 1 (5/12/2026: 15:46 con 3R in 1:14 tocca alle 17:01, quindi alle 17:00 il trade era ancora aperto).
+const holdEnd = h => isFinite(h) && h>=1 ? h+1 : h;
 function tradeDur(t, r, g) {
-  if (isFinite(t.hold)) return Math.max(0, t.hold);
-  g=g||{ k:'T', t:2 }; const h=t.h||[], cl=tCl(t);
+  if (isFinite(t.hold)) return Math.max(0, holdEnd(t.hold));
+  g=g||{ k:'T', t:2 }; const h=(t.h||[]).map(holdEnd), cl=tCl(t);
   // chiuso alle 21:59 (né target finale né stop): resta aperto fino a lì
   if (cl!==null && isFinite(t.o) && (Math.abs(r-cl)<1e-9 || (g.k==='P' && Math.abs(r-(.5*g.t1+.5*cl))<1e-9))) return Math.max(0, 21*60+59-t.o);
   const lv=x=>{ const c=Math.min(5,Math.ceil(x-1e-9)), f=Math.min(5,Math.floor(x+1e-9)); return isFinite(h[c-1]) ? h[c-1] : f>=1 && isFinite(h[f-1]) ? h[f-1]+R_MIN*(x-f) : R_MIN*2*x; };
@@ -760,4 +763,4 @@ function filtClick(b) {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['core.js'] = '2026-12-02.3';
+EB_V['core.js'] = '2026-12-05.1';

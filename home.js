@@ -142,7 +142,7 @@ function discDays(ts) {
   const P=PL(), rr=t=>isFinite(t.rr)?t.rr:0, lim=planLoss(), days={};
   ts.forEach(t=>{ const k=iso(t.d); (days[k]=days[k]||[]).push(t); });
   // un trade «c'era già» per il successivo solo se era chiuso quando è entrato (ora di uscita); senza orari vale l'ordine
-  const closed=(x,t)=>!(isFinite(x.o) && isFinite(x.hold) && isFinite(t.o)) || x.o+x.hold<=t.o;
+  const closed=(x,t)=>!(isFinite(x.o) && isFinite(x.hold) && isFinite(t.o)) || x.o+holdEnd(x.hold)<=t.o;
   return Object.entries(days).sort((a,b)=>a[0]<b[0]?-1:1).map(([k,g])=>{ const afterTP=g.some((t,i)=>i>0 && g.slice(0,i).some(x=>(x.out==='Win'||rr(x)>0) && closed(x,t))), R=g.reduce((s,t)=>s+rr(t),0);
     const afterL=P.sll ? g.some((t,i)=>g.slice(0,i).filter(x=>rr(x)<0 && closed(x,t)).length>=P.sll) : false;
     const over=P.uno ? g.some((t,i)=>g.slice(0,i).some(x=>!closed(x,t))) : false;
@@ -509,4 +509,4 @@ function briefing() {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['home.js'] = '2026-12-02.3';
+EB_V['home.js'] = '2026-12-05.1';
