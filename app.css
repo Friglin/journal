@@ -1371,7 +1371,7 @@ nav.bar button:active .pill { transform:scale(.88); }
 @media (max-width:520px) { .rvp-w { grid-template-columns:24px minmax(0,1fr); } .rvp-n { grid-column:2; justify-content:flex-start; } }
 
 /* versione del foglio di stile (la scrive tools/build.py): index.html controlla che sia uguale a BUILD */
-:root { --eb-build: "2026-12-07.1"; }
+:root { --eb-build: "2026-12-07.2"; }
 /* Ottimizza · uscita dal trade (dalle note) */
 .op-xb { justify-self:end; padding:5px 12px !important; font-size:12.5px !important; }
 .op-xc { display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:16px; background:var(--sunk); min-width:0; animation:rise 420ms calc(350ms + var(--k,0) * 80ms) cubic-bezier(.23,1,.32,1) both; }
@@ -1513,3 +1513,18 @@ nav.bar button:active .pill { transform:scale(.88); }
 .trump.trs-off.spoke { border-color:color-mix(in srgb,var(--warn) 45%,var(--line)); }
 .quiet .tr-spoke { animation:none; }
 
+/* Ottimizza: carte per gruppo in una griglia (7/12/2026). Su PC due colonne con righe allineate: le carte di una riga partono
+   insieme e hanno la stessa altezza, il piede (periodo e «Tutti i numeri») sta in fondo; BE e trailing occupano la riga intera,
+   con la classifica a sinistra e la tabella per target a destra. Sul telefono una colonna. */
+.op-grp { display:flex; flex-direction:column; gap:12px; }
+.op-grp > .op-cs { margin:6px 2px 0; }
+.op-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+.op-cat > .op-cp { margin-top:auto; padding-top:2px; }
+.op-two, .op-twl, .op-twr { display:flex; flex-direction:column; gap:12px; min-width:0; }
+@media (min-width:1000px) {
+  .op-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:stretch; }
+  .op-grid > .op-wide { grid-column:1 / -1; }
+  .op-wide .op-two { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:32px; align-items:start; }
+  .op-wide .op-twr { padding-left:20px; margin-left:-16px; border-left:1px solid var(--line); }
+  .op-wide .op-bes br { display:none; } .op-wide .op-bes .op-bel { margin-right:4px; }
+}

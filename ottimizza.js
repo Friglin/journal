@@ -725,10 +725,10 @@ function optCatBE(O, a, vw) { const B=O.B, P=O.P, W=B.weeks.length, X=optExit(O)
   else txt = bl.a>none.a+.05 ? 'Sulla carta il BE da '+fmtX(bl.lv)+'R rende '+fRw(bl.a-none.a)+' R a settimana in più ('+cost(bl)+'), ma non ha passato tutti i controlli: resta fuori.'
     : 'A ogni livello il BE rende meno che lasciare lo stop fermo. Quello che costa meno è da '+fmtX(bl.lv)+'R: '+cost(bl)+' ('+fRw(bl.a-none.a)+' R a settimana).';
   const d0=w3 ? pdIso(B.weeks[Math.max(0,W-3)]) : B.ts[0].t.d, d1=addDays(pdIso(B.cut),4), dt=d=>d.getDate()+' '+MESI[d.getMonth()];
-  return '<section class="card rise op-cat '+(w3?'view':a.st)+'" data-cat="be0"><div class="op-ch"><span class="op-ci">'+ic(a.icon,17,2.2)+'</span><b>'+a.name+'</b><span class="op-chip '+(w3?'q':OPT_ST[a.st][1])+'">'+(w3?'Ultime 3 sett.':OPT_ST[a.st][0])+'</span></div>'+
+  return '<section class="card rise op-cat op-wide '+(w3?'view':a.st)+'" data-cat="be0"><div class="op-ch"><span class="op-ci">'+ic(a.icon,17,2.2)+'</span><b>'+a.name+'</b><span class="op-chip '+(w3?'q':OPT_ST[a.st][1])+'">'+(w3?'Ultime 3 sett.':OPT_ST[a.st][0])+'</span></div>'+
     '<p class="op-cdsc">'+OPT_DESC.be0+'</p><h3 class="op-cd">'+esc(head)+'</h3><p class="op-cwn">'+esc(txt)+'</p>'+
     (w3 || !own ? '<p class="op-crec '+a.st+'">'+ic(chg?'trendUp':'check',14,2.6)+'<span>Ottimizza consiglia: <b>'+esc(low1(rec))+(own?'':', con target '+fmtX(Td)+'R')+'</b></span></p>' : '')+
-    '<div class="op-sub">Scegli il target</div>'+pick+(bl ? optRank(rows, OPT_UNIT.x, fRw, w3) : '')+sumt+
+    '<div class="op-two"><div class="op-twl"><div class="op-sub">Scegli il target</div>'+pick+(bl ? optRank(rows, OPT_UNIT.x, fRw, w3) : '')+'</div><div class="op-twr">'+sumt+'</div></div>'+
     '<p class="op-cp">'+ic('cal',14,2.2)+'<span>Con target '+fmtX(T)+'R'+(O.prop ? ', sul piano con le modifiche da fare' : '')+'. Misurato dal '+dt(d0)+' al '+dt(d1)+' ('+(w3?'le ultime 3 settimane chiuse':W+' settimane chiuse')+').</span></p></section>'; }
 // Stop in profitto o trailing per target (7/12/2026, richiesta dell'utente: «come i BE, mostra tutti i trailing possibili per il
 // target scelto»). Come la carta del BE: pulsanti del target, «Senza» (target fisso, stop fermo) e una riga per ogni livello sotto il
@@ -768,10 +768,10 @@ function optCatTr(O, a, vw) { const B=O.B, P=O.P, W=B.weeks.length, X=optExit(O)
   else txt = bl.a>none.a+.05 ? 'Sulla carta «'+bl.l+'» rende '+fRw(bl.a-none.a)+' R a settimana in più ('+cost(bl)+'), ma non ha passato tutti i controlli: resta fuori.'
     : (bl.a>none.a-.05 ? 'Muovere lo stop rende come lasciarlo fermo: il migliore è «'+bl.l+'»: ' : 'Da ogni livello muovere lo stop rende meno che lasciarlo fermo. Quello che costa meno è «'+bl.l+'»: ')+cost(bl)+' ('+fRw(bl.a-none.a)+' R a settimana).';
   const d0=w3 ? pdIso(B.weeks[Math.max(0,W-3)]) : B.ts[0].t.d, d1=addDays(pdIso(B.cut),4), dt=d=>d.getDate()+' '+MESI[d.getMonth()];
-  return '<section class="card rise op-cat '+(w3?'view':a.st)+'" data-cat="'+a.id+'"><div class="op-ch"><span class="op-ci">'+ic(a.icon,17,2.2)+'</span><b>'+a.name+'</b><span class="op-chip '+(w3?'q':OPT_ST[a.st][1])+'">'+(w3?'Ultime 3 sett.':OPT_ST[a.st][0])+'</span></div>'+
+  return '<section class="card rise op-cat op-wide '+(w3?'view':a.st)+'" data-cat="'+a.id+'"><div class="op-ch"><span class="op-ci">'+ic(a.icon,17,2.2)+'</span><b>'+a.name+'</b><span class="op-chip '+(w3?'q':OPT_ST[a.st][1])+'">'+(w3?'Ultime 3 sett.':OPT_ST[a.st][0])+'</span></div>'+
     '<p class="op-cdsc">'+OPT_DESC.be+'</p><h3 class="op-cd">'+esc(head)+'</h3><p class="op-cwn">'+esc(txt)+'</p>'+
     (w3 || !own ? '<p class="op-crec '+a.st+'">'+ic(chg?'trendUp':'check',14,2.6)+'<span>Ottimizza consiglia: <b>'+esc(low1(rec))+(own?'':', con target '+fmtX(Td)+'R')+'</b></span></p>' : '')+
-    '<div class="op-sub">Scegli il target</div>'+pick+(bl ? optRank(rows, OPT_UNIT.x, fRw, w3) : '')+sumt+
+    '<div class="op-two"><div class="op-twl"><div class="op-sub">Scegli il target</div>'+pick+(bl ? optRank(rows, OPT_UNIT.x, fRw, w3) : '')+'</div><div class="op-twr">'+sumt+'</div></div>'+
     '<p class="op-cp">'+ic('cal',14,2.2)+'<span>Con target '+fmtX(T)+'R'+(O.prop ? ', sul piano con le modifiche da fare' : '')+'. Per ogni livello la variante migliore (distanza del trailing o profitto dello stop). Misurato dal '+dt(d0)+' al '+dt(d1)+' ('+(w3?'le ultime 3 settimane chiuse':W+' settimane chiuse')+').</span></p>'+
     '<details class="op-ar" data-ar="'+a.id+'"'+((S.optOpen||[]).includes(a.id)?' open':'')+'><summary>'+ic('chev',14,2.4)+'Tutti i numeri</summary><div class="op-arb">'+optCatBody(O,a)+'</div></details></section>'; }
 const optCatBody = (O, a) => !a.x ? optGBody(O,a) : a.alt ? '<div class="op-sub">Stop a BE o in profitto</div>'+optXBody(O,a)+'<div class="op-sub">Trailing stop</div>'+optXBody(O,a.alt) : optXBody(O,a);
@@ -854,6 +854,7 @@ function optCat(O, a) { const B=O.B, P=O.P, W=B.weeks.length, steps=O.prop ? O.p
 function optBtShow(root, keep) { (root||document).querySelectorAll('.op-bt').forEach(w=>{ const on=w.querySelector('.on'); if (!on) return; if (keep!==undefined) w.scrollLeft=keep;
   const a=on.offsetLeft-w.offsetLeft, z=a+on.offsetWidth; if (a<w.scrollLeft+8) w.scrollLeft=Math.max(0,a-40); else if (z>w.scrollLeft+w.clientWidth-36) w.scrollLeft=z-w.clientWidth+56; }); }
 const OPT_VW = [['rec','Consigliato'], ['w3','Ultime 3 sett.']];   // «Storico» tolto il 16/11: dava quasi sempre le stesse risposte di «Consigliato»
+const OPT_GRP = [['Come esci dal trade', ['tp','pz','be0','be']], ['Quando tradi', ['bande','giorni']], ['Cosa tradi', ['idee','asset']], ['Condizioni e regole del giorno', ['ctx','day']]];
 function optCheckCard(O) { const R=optRoutine(O), AR=optCatAreas(R,O), nC=AR.filter(a=>a.st==='change').length, nOk=AR.length-nC, sec={ tp:'Come esci dal trade', bande:'Quando e cosa tradi', day:'Durante la giornata' };
   if (!S.optView) S.optView=store.get('optView','rec'); if (!OPT_VW.some(x=>x[0]===S.optView)) S.optView='rec';
   const vw=S.optView, vi=OPT_VW.findIndex(x=>x[0]===vw);
@@ -861,7 +862,14 @@ function optCheckCard(O) { const R=optRoutine(O), AR=optCatAreas(R,O), nC=AR.fil
     '<div class="op-vw rise"><div class="seg" style="--n:'+OPT_VW.length+';--i:'+vi+'">'+OPT_VW.map((x,k)=>'<button type="button" data-act="optview" data-v="'+x[0]+'" class="'+(k===vi?'on':'')+'" aria-pressed="'+(k===vi)+'">'+x[1]+'</button>').join('')+'</div>'+
     '<p>'+(vw==='rec' ? 'Cosa conviene fare, categoria per categoria: decide lo storico, controllato sugli ultimi 3 mesi e sulle ultime 3 settimane.'
       : 'Cosa ha reso di più nelle ultime 3 settimane. Sono pochi trade: da sole tre settimane non bastano per decidere, per questo ogni carta dice anche cosa consiglia Ottimizza.')+'</p></div>';
-  AR.forEach(a=>{ if (sec[a.id]) h+='<div class="op-cs rise">'+sec[a.id]+'</div>'; h+=a.be0 ? optCatBE(O,a,vw) : a.trc ? optCatTr(O,a,vw) : vw==='rec' ? optCat(O,a) : optCatView(O,a,vw); });
+  // su PC una griglia per gruppo: le carte di una riga partono insieme e hanno la stessa altezza (7/12/2026: prima due colonne
+  // indipendenti, con le carte sfalsate); le carte con le tabelle per target (BE, trailing) occupano tutta la riga
+  // gruppi a coppie, così ogni riga è piena: le uscite (due strette, poi BE e trailing larghe), quando, cosa, condizioni e regole
+  const card=a=>a.be0 ? optCatBE(O,a,vw) : a.trc ? optCatTr(O,a,vw) : vw==='rec' ? optCat(O,a) : optCatView(O,a,vw);
+  const groups=OPT_GRP.map(([t,ids])=>({ t, a:AR.filter(a=>ids.includes(a.id)) })), left=AR.filter(a=>!OPT_GRP.some(g=>g[1].includes(a.id)));
+  if (left.length) groups[groups.length-1].a.push(...left);
+  groups.filter(g=>g.a.length).forEach(g=>{ const ws=g.a.filter(a=>a.be0 || a.trc), ns=g.a.filter(a=>!(a.be0 || a.trc));
+    h+='<div class="op-grp">'+(g.t?'<div class="op-cs rise">'+g.t+'</div>':'')+'<div class="op-grid">'+ns.concat(ws).map(card).join('')+'</div></div>'; });
   return h; }
 // dentro un'area di uscita: le uscite di quel tipo contro la tua (R a settimana) e cosa dicono le note
 function optXBody(O, a) { const X=optExit(O), W=O.B.weeks.length, J=a.J, me=X.me, fR=x=>fmtN(x,1,true), cap=g=>optCap(mgTxt(g,true)), td=(v,c)=>'<td class="num '+(c||'')+' '+sgn(v)+'">'+fR(v)+'</td>';
@@ -968,4 +976,4 @@ function optCtx() { const O=optAll(); if (!O) return 'servono almeno 6 settimane
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['ottimizza.js'] = '2026-12-07.1';
+EB_V['ottimizza.js'] = '2026-12-07.2';
