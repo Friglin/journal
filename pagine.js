@@ -632,4 +632,4 @@ function renderList() {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['pagine.js'] = '2026-12-05.1';
+EB_V['pagine.js'] = '2026-12-07.1';
