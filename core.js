@@ -157,14 +157,20 @@ const tgtR = (t, T, mx) => (mx??t.best)>=T-1e-9 ? T : (tCl(t) ?? -1);
 // pesa di più sugli stop stretti. Gli esiti lordi restano per le regole del giorno (orario di chiusura) e per contare chi arriva
 // al target; i R (somme, medie, R a settimana) sono netti.
 const COST_PV = { ES:[50,5], NQ:[20,2], GC:[100,10] }, COST_TK = { ES:.25, NQ:.25, GC:.1 };
-const costCfg = () => Object.assign({ on:false, k:'micro', c:'', s:'1' }, CFG.cost||{});
+const costCfg = () => Object.assign({ on:false, k:'micro', c:'', s:'1', e:'0,5' }, CFG.cost||{});
 const costOn = () => !!costCfg().on;
 const costRT = () => { const C=costCfg(), c=num(String(C.c).replace(',','.')); return isFinite(c) && c>=0 ? c : C.k==='mini' ? 3.78 : 1.22; };
-const costTks = () => { const s=num(String(costCfg().s).replace(',','.')); return isFinite(s) && s>=0 ? s : 1; };
-// uscita al target del piano (ordine limite, senza slittamento): target fisso, trailing con target, seconda metà delle parziali
-const atTgt = (r, g) => !g ? false : g.k==='P' ? Math.abs(r-(.5*g.t1+.5*g.t2))<1e-9 : g.t ? Math.abs(r-g.t)<1e-9 : false;
+const costTk = (k, d) => { const s=num(String(costCfg()[k]).replace(',','.')); return isFinite(s) && s>=0 ? s : d; };
+const costTks = () => costTk('s', 1), costTke = () => costTk('e', .5);
+// Quota della posizione che esce a mercato (stop, stop spostato, trailing, 21:59) e paga lo slittamento in uscita: 0 se esce tutta
+// al target (ordine limite), 1/2 nelle parziali con la prima metà presa al target (dal Max Real RR) e il resto non al secondo target.
+function exitSlipQ(t, r, g) { if (!g) return 1; const e=1e-9;
+  if (g.k==='P') { if (Math.abs(r-(.5*g.t1+.5*g.t2))<e) return 0; const mx=isFinite(t.max)?t.max:t.best; return isFinite(mx) && mx>=g.t1-e ? .5 : 1; }
+  return g.t && Math.abs(r-g.t)<e ? 0 : 1; }
+// costo in R: commissione + slittamento in entrata (sempre, ordine a mercato alla chiusura della candela: di base mezzo tick, metà
+// dello spread) + slittamento in uscita sulla quota che esce a mercato
 function costR(t, r, g) { if (!costOn() || !t) return 0; const m=mktOf(t.a), sl=num((t.raw||{})['SL Points']); if (!COST_PV[m] || !isFinite(sl) || sl<=0) return 0;
-  const pv=COST_PV[m][costCfg().k==='mini'?0:1]; return (costRT() + (atTgt(r, g) ? 0 : costTks()*COST_TK[m]*pv)) / (sl*pv); }
+  const pv=COST_PV[m][costCfg().k==='mini'?0:1], tk=COST_TK[m]*pv; return (costRT() + costTke()*tk + exitSlipQ(t, r, g)*costTks()*tk) / (sl*pv); }
 const netR = (t, r, g) => costOn() ? r - costR(t, r, g) : r;
 const planLoss = () => PL().lossR || NaN;   // limite di perdita giornaliero in R (NaN = nessuno)
 // gestione e regole del giorno in parole
@@ -784,4 +790,4 @@ function filtClick(b) {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['core.js'] = '2026-12-19.1';
+EB_V['core.js'] = '2026-12-19.2';

@@ -220,14 +220,15 @@ async function noteCopy() { try { const r=await fetch(NOTE_RULES, { cache:'no-ca
   catch(e) { toast('Non riesco a copiarle: usa «Scarica le regole»', true); } }
 // sezione Prop firm: rischio a conto, conti in copy trading con le loro date e i payout ricevuti
 // Costi dei trade dell'EOW (vedi costR in core.js): lordi o al netto, contratti, commissione e slittamento sugli stop
-function costSet(fld2) { const C=costCfg(), rt=costRT(), tk=costTks(), ex=(m,sl)=>{ const pv=COST_PV[m][C.k==='mini'?0:1]; return [rt/(sl*pv), (rt+tk*COST_TK[m]*pv)/(sl*pv)]; };
+function costSet(fld2) { const C=costCfg(), rt=costRT(), tk=costTks(), te=costTke(), ex=(m,sl)=>{ const pv=COST_PV[m][C.k==='mini'?0:1], t=COST_TK[m]*pv; return [(rt+te*t)/(sl*pv), (rt+(te+tk)*t)/(sl*pv)]; };
   const es=ex('ES',5), nq=ex('NQ',20), f2=x=>fmtN(x,2);
   return '<div class="field"><span class="flabel">Risultati dell\'EOW</span>'+seg('ccfg-on',[{v:'',l:'Lordi'},{v:'1',l:'Al netto dei costi'}],C.on?'1':'')+
     '<span class="hint">Valgono in Panoramica, Analisi, Calendario, revisione e Ottimizza. Il Journal ha già i risultati veri (PnL e RR dei trade). Li cambi anche dai Filtri.</span></div>'+
-    '<div class="field"><span class="flabel">Contratti</span>'+seg('ccfg-k',[{v:'micro',l:'Micro · MES MNQ MGC'},{v:'mini',l:'Mini · ES NQ GC'}],C.k)+'</div>'+
-    '<div class="g2">'+fld2('Commissione a contratto, andata e ritorno ($)','<input class="inp" inputmode="decimal" data-cost="c" value="'+esc(C.c)+'" placeholder="'+(C.k==='mini'?'3,78':'1,22')+'">','Vuoto = Topstep ('+(C.k==='mini'?'3,78':'1,22')+' $).')+
-    fld2('Slittamento in uscita (tick)','<input class="inp" inputmode="decimal" data-cost="s" value="'+esc(C.s)+'" placeholder="1">','Su stop, stop spostato, trailing e chiusura delle 21:59. Al target niente (ordine limite).')+'</div>'+
-    '<p class="hint" style="margin:0">Il costo in R non dipende da quanti contratti apri: è (commissione + slittamento) ÷ (stop in punti × valore del punto), quindi pesa di più sugli stop stretti. Con questi valori: ES con stop di 5 punti '+f2(es[0])+' R al target e '+f2(es[1])+' R in stop; NQ con stop di 20 punti '+f2(nq[0])+' e '+f2(nq[1])+' R.</p>'; }
+    '<div class="field"><span class="flabel">Contratti</span>'+seg('ccfg-k',[{v:'micro',l:'Micro'},{v:'mini',l:'Mini'}],C.k)+'<span class="hint">Micro: MES, MNQ, MGC. Mini: ES, NQ, GC.</span></div>'+
+    fld2('Commissione a contratto, andata e ritorno ($)','<input class="inp" inputmode="decimal" data-cost="c" value="'+esc(C.c)+'" placeholder="'+(C.k==='mini'?'3,78':'1,22')+'">','Vuoto = Topstep ('+(C.k==='mini'?'3,78':'1,22')+' $).')+
+    '<div class="flabel" style="margin-top:4px">Slittamento</div><div class="g2">'+fld2('Entrata (tick)','<input class="inp" inputmode="decimal" data-cost="e" value="'+esc(C.e)+'" placeholder="0,5">','Ingresso a mercato alla chiusura della candela: di base mezzo tick (metà dello spread), su ogni trade.')+
+    fld2('Uscita (tick)','<input class="inp" inputmode="decimal" data-cost="s" value="'+esc(C.s)+'" placeholder="1">','Su stop, stop spostato, trailing e chiusura delle 21:59; nelle parziali solo sulla metà che esce così. Al target niente (ordine limite).')+'</div>'+
+    '<p class="hint" style="margin:0">Il costo in R non dipende da quanti contratti apri: è (commissione + slittamento) ÷ (stop in punti × valore del punto), quindi pesa di più sugli stop stretti. Con questi valori: ES con stop di 5 punti '+f2(es[0])+' R al target e '+f2(es[1])+' R in stop; NQ con stop di 20 punti '+f2(nq[0])+' e '+f2(nq[1])+' R. Resta una stima: non conta i target solo toccati e non eseguiti, né l\'arrotondamento dei contratti; il confronto vero è con il Journal.</p>'; }
 function costChanged(re) { syncTouch('cost'); S._opt=null; if (re) renderCurrent(true); }
 function propSet(fld2) {
   const P=CFG.prop, k=riskUsd(), n=nAcc();
@@ -643,4 +644,4 @@ function renderList() {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['pagine.js'] = '2026-12-19.1';
+EB_V['pagine.js'] = '2026-12-19.2';

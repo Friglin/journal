@@ -323,7 +323,7 @@ function optGreedy(B, P0, to, ok, simOf, N, solo) {   // solo: serve solo il pia
 // tutte le analisi della pagina, rifatte quando cambiano i dati dell'EOW o il piano
 function optAll() {
   const B=optBase(); if (!B || B.weeks.length<6) return null;
-  const P=PL(), key=JSON.stringify(P)+'|'+(costOn() ? JSON.stringify([costCfg().k, costRT(), costTks()]) : ''); if (S._opt && S._opt.B===B && S._opt.key===key) return S._opt;
+  const P=PL(), key=JSON.stringify(P)+'|'+(costOn() ? JSON.stringify([costCfg().k, costRT(), costTks(), costTke()]) : ''); if (S._opt && S._opt.B===B && S._opt.key===key) return S._opt;
   const t0=performance.now(), cache=new Map(), simOf=q=>{ const k=JSON.stringify(q); let s=cache.get(k); if (!s) { s=optSim(B,q); cache.set(k,s); } return s; };
   const base=simOf(P), W=B.weeks.length, nums=s=>OPT_WIN.map(w=>optNums(B,s,w.k));
   const moves=optMoves(B,P).map(m=>{ const v=simOf(m.P); return Object.assign(m, { v, c:optCmp(B,base,v), nums:nums(v) }); }).filter(m=>m.c.aff>0);   // senza effetto: non conta
@@ -977,4 +977,4 @@ function optCtx() { const O=optAll(); if (!O) return 'servono almeno 6 settimane
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['ottimizza.js'] = '2026-12-19.1';
+EB_V['ottimizza.js'] = '2026-12-19.2';
