@@ -173,11 +173,12 @@ function optPass(P, x) { const t=x.t;
   return true; }
 // simulazione del piano: i trade presi giorno per giorno con le regole del giorno, i R per settimana e l'esito di ogni trade
 function optSim(B, P, best) {
-  const W=B.weeks.length, wR=new Float64Array(W), wN=new Float64Array(W), rs=new Map(), seq=[], take=dayRules(P);
+  const W=B.weeks.length, wR=new Float64Array(W), wN=new Float64Array(W), rs=new Map(), rn=new Map(), seq=[], take=dayRules(P);
   B.ts.forEach((x,i)=>{ if (!optPass(P,x)) return;
     const r=optR(B,x,P.g,best); if (!take(x.t, r, P.g)) return;   // regole del giorno senza senno di poi (dayRules in core.js)
-    const w=B.wi[x.wk]; wR[w]+=r; wN[w]++; rs.set(i,r); seq.push([w,r]); });
-  return { wR, wN, rs, seq }; }
+    // rs: esito lordo di ogni trade (chi arriva al target, chi cambia esito); rn, wR e seq: al netto dei costi se attivi (netR)
+    const n=netR(x.t, r, P.g), w=B.wi[x.wk]; wR[w]+=n; wN[w]++; rs.set(i,r); rn.set(i,n); seq.push([w,n]); });
+  return { wR, wN, rs, rn, seq }; }
 // i numeri di una simulazione nelle ultime n settimane (fino alla settimana «to», esclusa)
 function optNums(B, sim, n, to) { to=to??B.weeks.length; const from=Math.max(0, to-(n==='all'?to:n)), k=to-from; let R=0, N=0, w=0, eq=0, pk=0, dd=0;
   sim.seq.forEach(([wk,r])=>{ if (wk<from || wk>=to) return; R+=r; N++; if (r>0) w++; eq+=r; if (eq>pk) pk=eq; if (eq-pk<dd) dd=eq-pk; });
@@ -245,7 +246,7 @@ function optExit(O) { if (O.exit) return O.exit;
   const X=B.ts.filter(x=>optPass(P,x)), N=X.length;
   const tp=PLAN_MG.T.map(t=>({ t, e:N ? X.reduce((s,x)=>s+(x.mx>=t-1e-9?t:-1),0)/N : 0, p:N ? X.filter(x=>x.mx>=t-1e-9).length/N : 0 })), tBest=tp.slice().sort((a,b)=>b.e-a.e)[0];
   const Tref = P.g.k==='T' ? P.g.t : P.g.k==='L' ? (P.g.t||tBest.t) : P.g.t2;
-  const be=[1,1.5,2].filter(a=>a<Tref).map(a=>{ let sv=0, kl=0, net=0; X.forEach(x=>{ const r0=optR(B,x,{ k:'T', t:Tref }), r1=optR(B,x,{ k:'T', t:Tref, be:a }); if (r1>r0+1e-9) sv++; else if (r1<r0-1e-9) kl++; net+=r1-r0; }); return { a, sv, kl, net }; });
+  const be=[1,1.5,2].filter(a=>a<Tref).map(a=>{ let sv=0, kl=0, net=0; X.forEach(x=>{ const r0=optR(B,x,{ k:'T', t:Tref }), r1=optR(B,x,{ k:'T', t:Tref, be:a }); if (r1>r0+1e-9) sv++; else if (r1<r0-1e-9) kl++; net+=netR(x.t,r1,{ k:'T', t:Tref, be:a })-netR(x.t,r0,{ k:'T', t:Tref }); }); return { a, sv, kl, net }; });
   const pb=[1,2,3].map(L=>{ const dd=[]; X.forEach(x=>{ if (!x.pth) return; let top=0, m=0, on=false;
       for (const v of x.pth.p.slice(1)) { if (on && v>=L+1-1e-9) { dd.push(m); return; } if (v>top) top=v; if (top>=L-1e-9) { on=true; m=Math.max(m, top-v); } } });
     dd.sort((a,b)=>a-b); const q=k=>dd.length ? dd[Math.min(dd.length-1, Math.floor(k*dd.length))] : NaN; return { L, n:dd.length, med:q(.5), p8:q(.8), p9:q(.9) }; }).filter(x=>x.n>=8);
@@ -322,7 +323,7 @@ function optGreedy(B, P0, to, ok, simOf, N, solo) {   // solo: serve solo il pia
 // tutte le analisi della pagina, rifatte quando cambiano i dati dell'EOW o il piano
 function optAll() {
   const B=optBase(); if (!B || B.weeks.length<6) return null;
-  const P=PL(), key=JSON.stringify(P); if (S._opt && S._opt.B===B && S._opt.key===key) return S._opt;
+  const P=PL(), key=JSON.stringify(P)+'|'+(costOn() ? JSON.stringify([costCfg().k, costRT(), costTks()]) : ''); if (S._opt && S._opt.B===B && S._opt.key===key) return S._opt;
   const t0=performance.now(), cache=new Map(), simOf=q=>{ const k=JSON.stringify(q); let s=cache.get(k); if (!s) { s=optSim(B,q); cache.set(k,s); } return s; };
   const base=simOf(P), W=B.weeks.length, nums=s=>OPT_WIN.map(w=>optNums(B,s,w.k));
   const moves=optMoves(B,P).map(m=>{ const v=simOf(m.P); return Object.assign(m, { v, c:optCmp(B,base,v), nums:nums(v) }); }).filter(m=>m.c.aff>0);   // senza effetto: non conta
@@ -407,7 +408,7 @@ function optDriftOne(B, xs, r, to, N, seed) {
   return Object.assign({ p:(ge+1)/(N+1), z:obs.z, n }, obs.w); }
 function optDrift(B, P, to, N) {
   to=to??B.weeks.length; N=N||600;
-  const { dims, inPlan }=optDims(B,P), out=[], r=x=>optR(B,x,P.g), sel=xs=>xs.filter(x=>B.wi[x.wk]<to);
+  const { dims, inPlan }=optDims(B,P), out=[], r=x=>netR(x.t, optR(B,x,P.g), P.g), sel=xs=>xs.filter(x=>B.wi[x.wk]<to);
   const d0=optDriftOne(B, sel(B.ts.filter(x=>optPass(P,x))), r, to, N, 7); if (d0) out.push(Object.assign(d0, { id:'piano', dim:'', k:'Il tuo piano', on:true }));
   dims.forEach(([id,name,fn,keys,relax],j)=>{ if (id==='giorni' || id==='pb') return;
     const q=JSON.parse(JSON.stringify(P)); relax(q); const xs=sel(B.ts.filter(x=>optPass(q,x)));
@@ -454,7 +455,7 @@ function optGroups(B, P) {
   const W=B.weeks.length, all=Object.assign({}, P), { dims, inPlan }=optDims(B,P);
   return dims.map(([id,name,fn,keys,relax])=>{ const q=JSON.parse(JSON.stringify(all)); relax(q);
     const xs=B.ts.filter(x=>optPass(q,x)), rows=keys.map(k=>{ const g=xs.filter(x=>fn(x)===k); if (!g.length) return null;
-      const r=x=>optR(B,x,P.g), win=n=>{ const from=W-(n==='all'?W:n), h=g.filter(x=>B.wi[x.wk]>=from); return { n:h.length, rt:h.length?h.reduce((s,x)=>s+r(x),0)/h.length:NaN }; };
+      const r=x=>netR(x.t, optR(B,x,P.g), P.g), win=n=>{ const from=W-(n==='all'?W:n), h=g.filter(x=>B.wi[x.wk]>=from); return { n:h.length, rt:h.length?h.reduce((s,x)=>s+r(x),0)/h.length:NaN }; };
       const months={}; g.forEach(x=>{ const m=x.day.slice(0,7); (months[m]=months[m]||[]).push(r(x)); }); const mv=Object.values(months).filter(a=>a.length>=3).map(a=>a.reduce((s,y)=>s+y,0));
       const w=[win('all'), win(13), win(3), win(1)], tr = w[1].n>=8 && w[0].n>=15 ? (w[1].rt-w[0].rt>.3 ? 1 : w[1].rt-w[0].rt<-.3 ? -1 : 0) : 0;
       return { k, on:inPlan[id](k), w, tr, mPos:mv.filter(x=>x>0).length, mTot:mv.length }; }).filter(Boolean);
@@ -483,7 +484,7 @@ const optFamOf = g => g.k==='L' ? 'L' : g.k==='P' ? 'P' : g.be ? 'B' : 'T';
 function optPersist(B, P) { const W=B.weeks.length, { dims }=optDims(B,P), NS=[1,3], acc=NS.map(()=>({ xy:0, xx:0, w:0, x:0, y:0 })), mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
   dims.forEach(([id,,fn,keys,relax])=>{ if (!['asset','idee','bande','giorni','news','smt','lvn'].includes(id)) return;
     const q=JSON.parse(JSON.stringify(P)); relax(q); const xs=B.ts.filter(x=>optPass(q,x));
-    keys.forEach(k=>{ const a=xs.filter(x=>fn(x)===k).map(x=>[B.wi[x.wk], optR(B,x,P.g)]); if (a.length<15) return;
+    keys.forEach(k=>{ const a=xs.filter(x=>fn(x)===k).map(x=>[B.wi[x.wk], netR(x.t, optR(B,x,P.g), P.g)]); if (a.length<15) return;
       for (let t=8;t<W;t++) { const h=a.filter(x=>x[0]<t).map(x=>x[1]), now=a.filter(x=>x[0]===t).map(x=>x[1]); if (h.length<10 || !now.length) continue; const m=mean(h);
         NS.forEach((n,j)=>{ const r=a.filter(x=>x[0]<t && x[0]>=t-n).map(x=>x[1]); if (r.length<3) return; const X=mean(r)-m, Y=mean(now)-m, w=now.length, A=acc[j]; A.xy+=w*X*Y; A.xx+=w*X*X; A.w+=w; A.x+=w*X; A.y+=w*Y; }); } }); });
   const sl=A=>{ if (A.w<100) return null; const mx=A.x/A.w, my=A.y/A.w, vx=A.xx/A.w-mx*mx; return vx>1e-9 ? Math.max(-1, Math.min(1, (A.xy/A.w-mx*my)/vx)) : null; };
@@ -535,8 +536,8 @@ function optRoutine(O) { if (O.rt) return O.rt;
   const areas=OPT_AREAS.map(([id,name,icon])=>Object.assign({ id, name, icon }, OPT_XA[id] ? xArea(id) : gArea(id)));
   // la settimana appena chiusa, col piano
   const lw=W-1, wRs=Array.from(base.wR), days=[0,0,0,0,0]; let took=0, out=0, outR=0;
-  B.ts.forEach((x,i)=>{ if (B.wi[x.wk]!==lw) return; const r=base.rs.get(i);
-    if (r!==undefined) { const d=x.t.d.getDay()-1; if (d>=0 && d<5) days[d]+=r; took++; } else if (P.asset.includes(mktOf(x.t.a))) { out++; outR+=optR(B,x,P.g); } });
+  B.ts.forEach((x,i)=>{ if (B.wi[x.wk]!==lw) return; const r=base.rn.get(i);
+    if (r!==undefined) { const d=x.t.d.getDay()-1; if (d>=0 && d<5) days[d]+=r; took++; } else if (P.asset.includes(mktOf(x.t.a))) { out++; outR+=netR(x.t, optR(B,x,P.g), P.g); } });
   const last={ wk:B.weeks[lw], n:optNums(B,base,1), rank:W>1 ? wRs.filter(x=>x<wRs[lw]-1e-9).length/(W-1) : .5, days, took, out, outR, drift:O.drift.find(d=>d.id==='piano') || null };
   return (O.rt={ areas, last, next:iso(addDays(pdIso(B.cut),7)), cur:weekOf(iso(new Date()))>=iso(addDays(pdIso(B.cut),7)), pers:optPersist(B,P), nC:areas.filter(a=>a.st==='change').length }); }
 
@@ -606,10 +607,10 @@ const optWkLbl = w => { const d=pdIso(w); return d.getDate()+' '+MESI[d.getMonth
 // Ogni frase deve andare nello stesso verso del numero accanto (R a settimana in più): se la media a trade non lo spiega, si dicono i totali.
 function optWhy(x) { if (!x.b || !x.v) return '';
   const rem=[], add=[], avg=a=>a.reduce((s,y)=>s+y,0)/a.length, f2=v=>fmtN(Math.abs(v),2), W=x.b.wR.length || 1, tot=s=>fmtN(s.wR.reduce((a,y)=>a+y,0)/W,1,true);
-  x.b.rs.forEach((r,i)=>{ if (!x.v.rs.has(i)) rem.push(r); }); x.v.rs.forEach((r,i)=>{ if (!x.b.rs.has(i)) add.push(r); });
+  x.b.rn.forEach((r,i)=>{ if (!x.v.rn.has(i)) rem.push(r); }); x.v.rn.forEach((r,i)=>{ if (!x.b.rn.has(i)) add.push(r); });
   const how=a=>{ const m=avg(a), one=a.length===1; return m<-.005 ? (one?'ha perso ':'hanno perso in media ')+f2(m)+' R'+(one?'':' l\'uno') : m>.005 ? (one?'ha reso +':'hanno reso in media +')+f2(m)+' R'+(one?'':' l\'uno') : (one?'ha chiuso in pari':'in media hanno chiuso in pari'); };
   const totals='In tutto fai '+x.v.rs.size+' trade invece di '+x.b.rs.size+' e '+tot(x.v)+' R a settimana invece di '+tot(x.b)+'.';
-  if (x.cat==='g') { let n=0, a=0, b=0, w=0; x.v.rs.forEach((r,i)=>{ if (!x.b.rs.has(i)) return; n++; a+=r; b+=x.b.rs.get(i); if (r>0) w++; });
+  if (x.cat==='g') { let n=0, a=0, b=0, w=0; x.v.rn.forEach((r,i)=>{ if (!x.b.rn.has(i)) return; n++; a+=r; b+=x.b.rn.get(i); if (x.v.rs.get(i)>0 && (!x.g2 || x.g2.k!=='T' || x.v.rs.get(i)>=x.g2.t-1e-9)) w++; });
     if (!n || a/n<=b/n+.005) return totals;
     const g=x.g2, lead = g && g.k==='T' && !g.be ? 'Arriva a '+fmtX(g.t)+'R il '+pct(w/n)+' dei trade: ' : 'Sugli stessi '+n+' trade, ';
     return lead+'ogni trade rende in media '+fmtN(a/n,2,true)+' R invece di '+fmtN(b/n,2,true)+'.'; }
@@ -976,4 +977,4 @@ function optCtx() { const O=optAll(); if (!O) return 'servono almeno 6 settimane
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['ottimizza.js'] = '2026-12-07.2';
+EB_V['ottimizza.js'] = '2026-12-19.1';

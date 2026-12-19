@@ -193,6 +193,7 @@ function renderSet() {
   h+=sec('Sessione','ora italiana','<div class="g2">'+fld2('Primo ingresso','<input class="inp" type="time" data-cfg="s0" value="'+esc(C.s0)+'">')+fld2('Ultimo ingresso','<input class="inp" type="time" data-cfg="s1" value="'+esc(C.s1)+'">')+'</div>'+
      '<p class="hint" style="margin:-4px 0 12px">Orari con Wall Street che apre alle 15:30; con GC nel piano la sessione parte alle 14:30, quando apre l\'oro. Nelle settimane del cambio d\'ora, quando apre alle 14:30, l\'app sposta da sola la sessione e le fasce orarie. Nel foglio scrivi sempre l\'ora reale.</p>',70);
   h+=sec('Prop firm e dollari','copy trading',propSet(fld2),85);
+  h+=sec('Costi','risultati dell\'EOW',costSet(fld2),92);
   h+=sec('Il mio piano','uguale su telefono e PC',planSumHtml()+
      '<div class="pl-acts"><button type="button" class="btn sm" data-act="planedit">'+ic('gear',16,2)+'Modifica il piano</button><button type="button" class="btn sec sm" data-nav="opt">'+ic('target',16,2)+'Ottimizza</button></div>'+
      '<p class="hint" style="margin:12px 0 8px">L\'EOW si apre con tutto il piano nei filtri: mercati, setup, SMT, LVN, news, orari, giorni e regole del giorno. Disciplina e riepilogo di oggi usano le sue regole del giorno.</p>'+
@@ -218,6 +219,16 @@ function noteSetHtml() { const E=rowsOf('EOW');
 async function noteCopy() { try { const r=await fetch(NOTE_RULES, { cache:'no-cache' }); if (!r.ok) throw 0; await navigator.clipboard.writeText(await r.text()); toast('Regole delle note copiate: incollale a Claude'); }
   catch(e) { toast('Non riesco a copiarle: usa «Scarica le regole»', true); } }
 // sezione Prop firm: rischio a conto, conti in copy trading con le loro date e i payout ricevuti
+// Costi dei trade dell'EOW (vedi costR in core.js): lordi o al netto, contratti, commissione e slittamento sugli stop
+function costSet(fld2) { const C=costCfg(), rt=costRT(), tk=costTks(), ex=(m,sl)=>{ const pv=COST_PV[m][C.k==='mini'?0:1]; return [rt/(sl*pv), (rt+tk*COST_TK[m]*pv)/(sl*pv)]; };
+  const es=ex('ES',5), nq=ex('NQ',20), f2=x=>fmtN(x,2);
+  return '<div class="field"><span class="flabel">Risultati dell\'EOW</span>'+seg('ccfg-on',[{v:'',l:'Lordi'},{v:'1',l:'Al netto dei costi'}],C.on?'1':'')+
+    '<span class="hint">Valgono in Panoramica, Analisi, Calendario, revisione e Ottimizza. Il Journal ha già i risultati veri (PnL e RR dei trade). Li cambi anche dai Filtri.</span></div>'+
+    '<div class="field"><span class="flabel">Contratti</span>'+seg('ccfg-k',[{v:'micro',l:'Micro · MES MNQ MGC'},{v:'mini',l:'Mini · ES NQ GC'}],C.k)+'</div>'+
+    '<div class="g2">'+fld2('Commissione a contratto, andata e ritorno ($)','<input class="inp" inputmode="decimal" data-cost="c" value="'+esc(C.c)+'" placeholder="'+(C.k==='mini'?'3,78':'1,22')+'">','Vuoto = Topstep ('+(C.k==='mini'?'3,78':'1,22')+' $).')+
+    fld2('Slittamento in uscita (tick)','<input class="inp" inputmode="decimal" data-cost="s" value="'+esc(C.s)+'" placeholder="1">','Su stop, stop spostato, trailing e chiusura delle 21:59. Al target niente (ordine limite).')+'</div>'+
+    '<p class="hint" style="margin:0">Il costo in R non dipende da quanti contratti apri: è (commissione + slittamento) ÷ (stop in punti × valore del punto), quindi pesa di più sugli stop stretti. Con questi valori: ES con stop di 5 punti '+f2(es[0])+' R al target e '+f2(es[1])+' R in stop; NQ con stop di 20 punti '+f2(nq[0])+' e '+f2(nq[1])+' R.</p>'; }
+function costChanged(re) { syncTouch('cost'); S._opt=null; if (re) renderCurrent(true); }
 function propSet(fld2) {
   const P=CFG.prop, k=riskUsd(), n=nAcc();
   let b='<div class="g2">'+fld2('Rischio per trade, su un conto ($)','<input class="inp" inputmode="decimal" data-cfg="risk" value="'+esc(CFG.risk)+'" placeholder="es. 200">','Vale per i trade senza PnL scritto (RR × rischio) e per l\'EOW.')+
@@ -233,7 +244,7 @@ function propChanged(rerender) { syncTouch('prop'); if (rerender && S.tab==='set
 // rischio e conti uguali su tutti i dispositivi, salvati nello script (appSettings). Ogni impostazione ha la sua data
 // di modifica e per ciascuna vince la più recente: cambiare il rischio sul PC non riporta indietro i conti cambiati sul telefono.
 // Prima di salvare si rilegge il server e si uniscono le due versioni.
-const SYNC_KEYS=['risk','prop','rev','revX','piano','nwMan']; let pushT=0;
+const SYNC_KEYS=['risk','prop','rev','revX','piano','nwMan','cost']; let pushT=0;
 const syncTs = () => (CFG.syncTs = CFG.syncTs || {});
 function syncTouch(k) { syncTs()[k]=Date.now(); saveCfg(); pushSettings(); }
 function syncMerge(o) {
@@ -381,7 +392,7 @@ function revPlan(wk, mks) {
   all().forEach(t=>{ if (!t.d || t.d.getDay()%6===0 || weekOf(iso(t.d))!==wk || !mks.includes(revAsset(t))) return;
     const mx=isFinite(t.max)?t.max:t.best; if (!isFinite(mx)) return;
     const x={ t, mx, wk, day:iso(t.d), band:bandOf(t), pb:String(t.raw['Candele PB']??'').trim() }; if (!optPass(P,x)) return;
-    const r=optR(null,x,P.g); if (take(t, r, P.g)) out.push({ t, r }); });
+    const r=optR(null,x,P.g); if (take(t, r, P.g)) out.push({ t, r:netR(t, r, P.g) }); });
   return { ts:out, R:out.reduce((s,o)=>s+o.r,0) };
 }
 // carta «con le regole del piano» per un mercato: quanti trade, quanti R e quali
@@ -399,7 +410,7 @@ function revPlanCard(wk, a) {
 // Tutto con l'uscita del piano, così l'unica differenza tra i due numeri sono le regole.
 function revRecap(wk, mks) {
   const P=PL(), pm=(P.asset.length?P.asset:mks).filter(a=>L.asset.includes(a)), days=revDays(wk), wd=['Dom','Lun','Mar','Mer','Gio','Ven','Sab'];
-  const rOf=t=>optR(null, planX(t), P.g), ok=t=>isFinite(isFinite(t.max)?t.max:t.best);
+  const rOf=t=>netR(t, optR(null, planX(t), P.g), P.g), ok=t=>isFinite(isFinite(t.max)?t.max:t.best);
   const ts=all().filter(t=>t.d && mks.includes(revAsset(t)) && weekOf(iso(t.d))===wk && ok(t)), Rall=ts.reduce((s,t)=>s+rOf(t),0);
   const pl=revPlan(wk, pm), n=pl.ts.length, w=pl.ts.filter(o=>o.r>0).length, d=pl.R-Rall;
   // cosa hanno fatto le regole: risparmiato, lasciato fuori o niente
@@ -632,4 +643,4 @@ function renderList() {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['pagine.js'] = '2026-12-07.2';
+EB_V['pagine.js'] = '2026-12-19.1';

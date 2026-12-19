@@ -150,6 +150,22 @@ function pathOf(t) { if (!t) return null; if (t._pth!==undefined) return t._pth;
 const tCl = t => { const q=pathOf(t); return q && q.cl!==null && isFinite(q.cl) ? q.cl : null; };
 // esito a target fisso T senza BE: T se ci arriva, altrimenti la chiusura delle 21:59 se il trade è chiuso lì, altrimenti lo stop
 const tgtR = (t, T, mx) => (mx??t.best)>=T-1e-9 ? T : (tCl(t) ?? -1);
+// Risultati dell'EOW al netto dei costi (19/12/2026, richiesta dell'utente: «più realistico»). Impostazioni → Costi (CFG.cost,
+// sincronizzato): on, contratti micro o mini (k), commissione a contratto andata e ritorno in $ (c, vuota = Topstep 1,22 / 3,78) e
+// tick di slittamento (s) sulle uscite che non sono al target (stop, stop spostato, trailing, chiusura delle 21:59: ordini a
+// mercato). In R non serve il numero di contratti: costo = (commissione + slittamento) ÷ (SL Points × valore del punto), quindi
+// pesa di più sugli stop stretti. Gli esiti lordi restano per le regole del giorno (orario di chiusura) e per contare chi arriva
+// al target; i R (somme, medie, R a settimana) sono netti.
+const COST_PV = { ES:[50,5], NQ:[20,2], GC:[100,10] }, COST_TK = { ES:.25, NQ:.25, GC:.1 };
+const costCfg = () => Object.assign({ on:false, k:'micro', c:'', s:'1' }, CFG.cost||{});
+const costOn = () => !!costCfg().on;
+const costRT = () => { const C=costCfg(), c=num(String(C.c).replace(',','.')); return isFinite(c) && c>=0 ? c : C.k==='mini' ? 3.78 : 1.22; };
+const costTks = () => { const s=num(String(costCfg().s).replace(',','.')); return isFinite(s) && s>=0 ? s : 1; };
+// uscita al target del piano (ordine limite, senza slittamento): target fisso, trailing con target, seconda metà delle parziali
+const atTgt = (r, g) => !g ? false : g.k==='P' ? Math.abs(r-(.5*g.t1+.5*g.t2))<1e-9 : g.t ? Math.abs(r-g.t)<1e-9 : false;
+function costR(t, r, g) { if (!costOn() || !t) return 0; const m=mktOf(t.a), sl=num((t.raw||{})['SL Points']); if (!COST_PV[m] || !isFinite(sl) || sl<=0) return 0;
+  const pv=COST_PV[m][costCfg().k==='mini'?0:1]; return (costRT() + (atTgt(r, g) ? 0 : costTks()*COST_TK[m]*pv)) / (sl*pv); }
+const netR = (t, r, g) => costOn() ? r - costR(t, r, g) : r;
 const planLoss = () => PL().lossR || NaN;   // limite di perdita giornaliero in R (NaN = nessuno)
 // gestione e regole del giorno in parole
 const fmtX = x => fmtN(x, x%1?1:0);
@@ -353,7 +369,7 @@ function model(T) {
   return { rOf:t=> isFinite(t.rr)?t.rr:0, isWin:t=>t.out==='Win', isLoss:t=>t.out==='Loss' };
 }
 // modelli fissi per file, da usare quando si guarda un file diverso da quello aperto
-const eModel = (T=2) => ({ rOf:t=>tgtR(t,T), isWin:t=>tgtR(t,T)>0, isLoss:t=>tgtR(t,T)<0 });
+const eModel = (T=2) => { const g={ k:'T', t:T }, n=t=>netR(t, tgtR(t,T), g); return { rG:t=>tgtR(t,T), rOf:n, isWin:t=>n(t)>0, isLoss:t=>n(t)<0 }; };
 function agg(ts, m) {
   const n=ts.length, w=ts.filter(m.isWin).length, l=ts.filter(m.isLoss).length; let R=0,gp=0,gl=0,eq=0,pk=0,dd=0;
   ts.forEach(t=>{ const r=m.rOf(t); R+=r; if (r>0) gp+=r; else gl-=r; eq+=r; pk=Math.max(pk,eq); dd=Math.min(dd,eq-pk); });
@@ -643,7 +659,7 @@ const tgtP = () => S.type==='EOW' && S.filt.tgt==='P';
 const tgt = () => { if (S.type!=='EOW') return 2; if (S.filt.tgt==='P') { const g=PL().g; return Math.max(1, Math.min(5, Math.round(g.k==='T'?g.t:g.k==='L'?(g.t||g.a+1):g.t1))); } return +S.filt.tgt || 2; };
 const tgtTxt = () => tgtP() ? mgTxt(PL().g, true) : tgt()+'R';
 const planX = t => t._x || (t._x={ t, mx:isFinite(t.max)?t.max:t.best, day:iso(t.d), band:bandOf(t), pb:String(t.raw['Candele PB']??'').trim() });
-function planModel() { const g=PL().g, r=t=>optR(null, planX(t), g); return { rOf:r, isWin:t=>r(t)>0, isLoss:t=>r(t)<0 }; }
+function planModel() { const g=PL().g, rg=t=>optR(null, planX(t), g), r=t=>netR(t, rg(t), g); return { rG:rg, rOf:r, isWin:t=>r(t)>0, isLoss:t=>r(t)<0 }; }
 const curModel = () => tgtP() ? planModel() : model(tgt());
 // Quanto dura un trade prima che se ne conosca l'esito (minuti dall'ingresso). Journal: fino all'ora di uscita. EOW: il tempo per
 // arrivare al target (Holding time del livello); chi perde non ha un orario: dall'ultimo livello toccato allo stop a R_MIN minuti
@@ -686,7 +702,7 @@ function filtered(m, noPer, noDay) {   // noDay: senza le regole del giorno (che
   if (!noPer && S.per!=='all') ts=inRange(ts, periodRange(S.per,0));
   // «Regole del piano» = solo le regole del giorno (quanti trade al giorno e quando fermarsi), scelta dell'utente del 17/11/2026:
   // SMT, LVN, orari e le altre condizioni si scelgono solo dai filtri
-  if (F.plan==='max2' && !noDay) ts=plan(ts, m.rOf, null, tgtP() ? PL().g : { k:'T', t:tgt() });
+  if (F.plan==='max2' && !noDay) ts=plan(ts, m.rG||m.rOf, null, tgtP() ? PL().g : { k:'T', t:tgt() });   // regole del giorno sugli esiti lordi (orari di chiusura)
   return ts;
 }
 // il periodo è lo stesso ovunque: la barra Sett./Mese/3M/Anno/Tutto della Panoramica e il «Periodo» dei filtri
@@ -698,6 +714,7 @@ function activeFilters() { const F=S.filt, a=[];
   if (F.plan==='max2') a.push({k:'plan', l:'Piano', t:'Regole del piano (trade al giorno e quando fermarsi): '+dayRuleTxt(null,true)});   // t: il testo intero (tooltip e Claude)
   if (fAs(F).length) a.push({k:'asset', l:mkList(fAs(F))});
   if (F.dir) a.push({k:'dir', l:F.dir});
+  if (S.type==='EOW' && costOn()) a.push({k:'net', l:'Al netto dei costi', t:'Risultati al netto di commissioni e slittamento (Impostazioni → Costi)'});
   if (tgtP()) a.push({k:'tgt', l:'Uscite del piano', t:'Esito con le uscite del piano: '+mgTxt(PL().g)});
   else if (S.type==='EOW' && tgt()!==2) a.push({k:'tgt', l:'Target '+tgt()+'R'});
   if (S.per!=='all' && S.tab!=='home' && S.tab!=='cal') a.push({k:'per', l:perLabel()});   // in Panoramica c'è già la barra del periodo
@@ -718,6 +735,7 @@ function fbar(d) {
 }
 function removeFilter(k) { const F=S.filt;
   if (k.indexOf('idea:')===0) F.idea=(F.idea||[]).filter(x=>x!==k.slice(5));
+  else if (k==='net') { CFG.cost=Object.assign(costCfg(), { on:false }); costChanged(); }
   else if (['idea','smt','asset','news','giorni','pb'].includes(k)) F[k]=[]; else if (k==='bande') { F.bande=[]; delete F.band; } else if (k==='per') setPer('all'); else if (k==='tgt') F.tgt=2; else F[k]='';
   saveFilt(); renderCurrent(true);
 }
@@ -729,7 +747,9 @@ function renderFilters() {
   let h='<div class="fsec"><div class="field"><span class="flabel">Regole del piano</span>'+seg('f-plan',[{v:'max2',l:'Quelle del piano'},{v:'',l:'Nessuna'}],F.plan||'')+
         '<span class="hint">'+'Quanti trade al giorno e quando fermarti, dal tuo piano: '+esc(dayRuleTxt())+'. Le cambi in Impostazioni → Il mio piano.</span></div>'+
         (E?'<div class="field"><span class="flabel">Esito del trade</span>'+seg('f-tgt',[...[1,2,3,4,5].map(k=>({v:k,l:k+'R'})),{v:'P',l:'Piano'}],tgtP()?'P':tgt())+
-          '<span class="hint">«Piano» usa le uscite del tuo piano: '+esc(mgTxt())+'.</span></div>':'')+'</div>';
+          '<span class="hint">«Piano» usa le uscite del tuo piano: '+esc(mgTxt())+'.</span></div>'+
+          '<div class="field"><span class="flabel">Costi</span>'+seg('f-net',[{v:'',l:'Lordi'},{v:'1',l:'Al netto dei costi'}],costOn()?'1':'')+
+          '<span class="hint">Commissione e slittamento sugli stop ('+(costCfg().k==='mini'?'mini':'micro')+'), tolti in R da ogni trade. Li imposti in Impostazioni → Costi.</span></div>':'')+'</div>';
   h+='<div class="fsec"><div class="flabel">Periodo · lo stesso della barra in Panoramica</div>'+chips('quick',[{v:'all',l:'Tutto'},{v:'w',l:wkLbl()},{v:'m',l:'Questo mese'},{v:'3m',l:'Ultimi 3 mesi'},{v:'y',l:'Quest\'anno'},{v:'c',l:'Date'}],S.per).replace('class="chips"','class="chips scrollx"')+
         '<div class="g2"><div class="field"><label for="ff-from">Dal</label><input class="inp" id="ff-from" type="date" data-fk="from" value="'+esc(S.per==='c'?S.cust.from||'':'')+'"></div><div class="field"><label for="ff-to">Al</label><input class="inp" id="ff-to" type="date" data-fk="to" value="'+esc(S.per==='c'?S.cust.to||'':'')+'"></div></div></div>';
   h+='<div class="fsec"><div class="field"><span class="flabel">Asset · anche più di uno</span>'+segm('f-asset',L.asset,fAs(F))+'</div>'+
@@ -753,6 +773,7 @@ function filtClick(b) {
     F[k] = v==='' ? [] : a.includes(v) ? a.filter(x=>x!==v) : L.asset.filter(x=>x===v || a.includes(x));
     if (F[k].length===L.asset.length) F[k]=[];   // tutti accesi = Tutti
     sg.querySelectorAll('button').forEach(x=>{ const on = x.dataset.v==='' ? !F[k].length : F[k].includes(x.dataset.v); x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
+  else if (sg && sg.dataset.seg==='f-net') { CFG.cost=Object.assign(costCfg(), { on:b.dataset.v==='1' }); costChanged(); setSeg(sg,b.dataset.v); }
   else if (sg) { const k=sg.dataset.seg.slice(2); F[k]= k==='tgt' ? (b.dataset.v==='P' ? 'P' : +b.dataset.v) : b.dataset.v; setSeg(sg,b.dataset.v); }
   else if (ch) { const k=ch.dataset.chips, v=b.dataset.v;
     if (k==='quick') { setPer(v); renderFilters(); renderCurrent(true); return; }
@@ -763,4 +784,4 @@ function filtClick(b) {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['core.js'] = '2026-12-07.2';
+EB_V['core.js'] = '2026-12-19.1';

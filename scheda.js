@@ -355,6 +355,7 @@ document.addEventListener('click', e => {
   if (b.dataset.act==='notecopy') { noteCopy(); return; }
   if (b.dataset.act==='cacheclear') { Object.keys(localStorage).filter(k=>/^tj\.(data\.|news)/.test(k)).forEach(k=>localStorage.removeItem(k)); toast('Dati salvati cancellati: ricarico'); setTimeout(()=>location.reload(), 900); return; }
   { const sgc=b.closest('[data-seg]');
+    if (sgc && sgc.dataset.seg.indexOf('ccfg-')===0) { const k=sgc.dataset.seg.slice(5), v=b.dataset.v; CFG.cost=Object.assign(costCfg(), { [k]: k==='on' ? v==='1' : v }); setSeg(sgc,v); costChanged(true); toast(k==='on' ? (v ? 'Risultati dell\'EOW al netto dei costi' : 'Risultati dell\'EOW lordi') : 'Impostazione salvata'); return; }
     if (sgc && sgc.dataset.seg.indexOf('cfg-')===0) { const k=sgc.dataset.seg.slice(4); CFG[k]=b.dataset.v; setSeg(sgc,b.dataset.v); cfgChanged(k); return; } }
   if (b.id==='fab' || b.dataset.act==='new') { if (NOFILE.includes(S.tab)) openNewPick(); else openForm(); return; }
   if (b.dataset.newf) { switchFile(b.dataset.newf); openForm(); return; }
@@ -400,6 +401,7 @@ document.addEventListener('change', e => { const c=e.target.dataset && e.target.
   CFG[c] = c==='check' ? e.target.value.split('\n').map(x=>x.trim()).filter(Boolean) : e.target.value; cfgChanged(c); toast('Impostazione salvata'); });
 document.addEventListener('change', e => { const t=e.target, ds=t.dataset||{};
   if (ds.pcfg) { CFG.prop[ds.pcfg]=t.value.trim(); propChanged(); toast('Impostazione salvata'); return; }
+  if (ds.cost) { CFG.cost=Object.assign(costCfg(), { [ds.cost]: t.value.trim() }); costChanged(true); toast('Impostazione salvata'); return; }
 });
 document.addEventListener('change', e => { const k=e.target.dataset && e.target.dataset.hp; if (!k) return;
   S.cust[k]=e.target.value; store.set('cust', JSON.stringify(S.cust)); renderCurrent(true); });
@@ -463,4 +465,4 @@ if (!viaScript() && !(store.get('api','') && store.get('key',''))) showSetup(); 
 }
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['scheda.js'] = '2026-12-07.2';
+EB_V['scheda.js'] = '2026-12-19.1';

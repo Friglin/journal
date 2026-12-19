@@ -450,7 +450,7 @@ function rowsOf(f) { if (f===S.file && S.loaded) return all(); const d=S.data[f]
 function expectations(dayName, cat) {
   const E=rowsOf('EOW'); if (!E || E.length<10) return null;
   const F=FILT_DEF('EOW'), m=eModel(2);
-  const ts=plan(E.filter(t=>(!fAs(F).length||fAs(F).includes(t.a)) && (!F.idea.length || F.idea.includes(t.idea))), m.rOf, null, { k:'T', t:2 });
+  const ts=plan(E.filter(t=>(!fAs(F).length||fAs(F).includes(t.a)) && (!F.idea.length || F.idea.includes(t.idea))), m.rG||m.rOf, null, { k:'T', t:2 });
   const byDay = g => { const o={}; g.forEach(t=>{ const k=iso(t.d); (o[k]=o[k]||[]).push(m.rOf(t)); }); return Object.values(o).map(a=>a.reduce((x,y)=>x+y,0)); };
   const dstat = g => { const d=byDay(g); return { n:d.length, avg:d.length?d.reduce((x,y)=>x+y,0)/d.length:NaN, pos:d.length?d.filter(x=>x>0).length/d.length:NaN }; };
   const wd=ts.filter(t=>t.day===dayName), nw=cat?ts.filter(t=>t.news===cat):[];
@@ -509,4 +509,4 @@ function briefing() {
 
 
 // questo file è stato letto tutto: versione (la scrive tools/build.py)
-EB_V['home.js'] = '2026-12-07.2';
+EB_V['home.js'] = '2026-12-19.1';
